@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Показания</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+</head>
+<body>
+  <div class="app">
+    <div class="scene">
+      <div class="silhouette-container">
+        <div class="head" id="head"></div>
+        <div class="silhouette" id="silhouette"></div>
+      </div>
+      <div class="table"></div>
+    </div>
+
+    <div class="dialogue" id="dialogue">
+      <div id="internal" class="line internal hidden"></div>
+      <div id="spoken" class="line spoken hidden"></div>
+      <div id="inner-response" class="line inner-response hidden"></div>
+    </div>
+
+    <div id="choices" class="choices hidden"></div>
+
+    <div id="memory" class="memory hidden"></div>
+    <!-- СТАРТОВОЕ МЕНЮ -->
+<div id="main-menu" class="menu-overlay">
+  
+  <div class="menu-card">
+    <h1>ПОКАЗАНИЯ</h1>
+    <p class="subtitle">Этюд</p>
+    <button id="btn-start" class="menu-btn">Начать допрос</button>
+    <button id="btn-load" class="menu-btn secondary">Загрузить</button>
+  </div>
+</div>
+
+    <!-- МЕНЮ КОНЦА ИСТОРИИ -->
+<div id="end-menu" class="menu-overlay hidden">
+  <div class="menu-card">
+    <div id="end-icon" class="end-icon">◈</div>
+    <h2 id="end-title">ИСТОРИЯ ЗАВЕРШЕНА</h2>
+    <p id="end-text" class="end-text">Ты выбрал свой путь.</p>
+    <button id="btn-restart" class="menu-btn">Пройти заново</button>
+    <button id="btn-save" class="menu-btn secondary">Сохранить</button>
+  </div>
+</div>
+
+    <div id="click-indicator" class="click-indicator hidden">✦</div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
