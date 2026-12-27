@@ -289,15 +289,17 @@ if (mainMenu) mainMenu.classList.add('hidden');
 
   const q = questions[currentIndex];
   const internalText = typeof q.internal === "function" ? q.internal() : q.internal;
+  const questionToken = flowToken;
   internalEl.textContent = internalText;
   show(internalEl);
   addJournalEntry("question", `Вопрос ${currentIndex + 1}: ${internalText}`);
 
-  setTimeout(() => {
+  waitFor(500, questionToken).then(completed => {
+    if (!completed || questionToken !== flowToken) return;
     renderChoices(q.options);
     choicesEl.classList.remove("hidden");
     addJournalEntry("options", `Показаны варианты: ${q.options.map(option => option.label).join(" / ")}`);
-  }, 500);
+  });
 }
 
 function selectChoice(option, button) {
@@ -466,7 +468,7 @@ async function confirmChoice() {
   startQuestion();
 }
 
-function showEnding() {
+function showEnding(record = true) {
   if (isEndingShown) return;
   isEndingShown = true;
   
@@ -479,10 +481,11 @@ function showEnding() {
   
   const endingText = getEnding();
   const duration = stopSessionClock();
-  addJournalEntry("event", `Допрос завершён. Открыта концовка. Время прохождения: ${formatDuration(duration)}.`);
+  if (record) addJournalEntry("event", `Допрос завершён. Открыта концовка. Время прохождения: ${formatDuration(duration)}.`);
   internalEl.textContent = endingText;
   show(internalEl);
   updateSilhouette();
+  if (record) addJournalEntry("ending", `Концовка: ${endingText}`);
   // Показываем меню конца истории
 if (endMenu) {
   endMenu.classList.remove('hidden');
@@ -612,7 +615,8 @@ function loadGame() {
     currentIndex = Math.max(0, Math.min(Number(data.currentIndex) || 0, questions.length));
     startSessionClock(data.sessionElapsedMs || 0);
 
-    // Сохранение доступно на экране финала: повторно отрисовываем его.
+    const savedEndingShown = Boolean(data.isEndingShown);
+    // У готовой концовки повторно рисуем экран, не запуская таймер и не дублируя запись.
     isEndingShown = false;
     if (mainMenu) mainMenu.classList.add('hidden');
     if (endMenu) endMenu.classList.add('hidden');
@@ -620,8 +624,19 @@ function loadGame() {
     hideMemory();
     gestureHint.classList.add("hidden");
     choicesEl.classList.add("hidden");
-    startQuestion();
+    if (savedEndingShown) {
+      sessionElapsedMs = Math.max(0, Number(data.sessionElapsedMs) || 0);
+      sessionSegmentStartedAt = null;
+      if (sessionClockTimer) clearInterval(sessionClockTimer);
+      sessionClockTimer = null;
+      renderSessionDuration();
+      showEnding(false);
+    } else {
+      startSessionClock(data.sessionElapsedMs || 0);
+      startQuestion();
+    }
 
+    addJournalEntry("event", "Сохранение загружено.");
     showNotification('Загружено');
     return true;
   } catch (e) {
