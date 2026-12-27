@@ -172,6 +172,21 @@ function stopSessionClock() {
   return sessionElapsedMs;
 }
 
+function pauseSessionClock() {
+  if (sessionSegmentStartedAt !== null) {
+    sessionElapsedMs += performance.now() - sessionSegmentStartedAt;
+    sessionSegmentStartedAt = null;
+    renderSessionDuration();
+  }
+}
+
+function resumeSessionClock() {
+  if (sessionSegmentStartedAt === null && sessionClockTimer) {
+    sessionSegmentStartedAt = performance.now();
+    renderSessionDuration();
+  }
+}
+
 function setJournalOpen(open) {
   journalOpen = Boolean(open);
   journalPanel.classList.toggle("hidden", !journalOpen);
@@ -655,6 +670,11 @@ if (btnSave) {
 journalToggle.addEventListener("click", () => setJournalOpen(!journalOpen));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && journalOpen) setJournalOpen(false);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseSessionClock();
+  else resumeSessionClock();
 });
 
 function resetJournal() {
