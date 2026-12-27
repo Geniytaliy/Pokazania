@@ -11,6 +11,9 @@ const silhouette = document.getElementById("silhouette");
 const head = document.getElementById("head");
 const memoryEl = document.getElementById("memory");
 const gestureHint = document.getElementById("gesture-hint");
+const journalToggle = document.getElementById("btn-journal");
+const journalPanel = document.getElementById("journal-panel");
+const journalEntriesEl = document.getElementById("journal-entries");
 // ===== МЕНЮ =====
 const mainMenu = document.getElementById('main-menu');
 const endMenu = document.getElementById('end-menu');
@@ -50,8 +53,13 @@ let selectedButton = null;
 let activeDrag = null;
 let flowToken = 0;
 let memoryHideTimer = null;
+let journalOpen = false;
+let journalEntries = [];
 let isEndingShown = false;
 let audioCtx = null;
+let sessionElapsedMs = 0;
+let sessionSegmentStartedAt = null;
+let sessionClockTimer = null;
 
 function ensureAudio() {
   if (!audioCtx) {
@@ -96,6 +104,83 @@ function showMemory(src) {
   memoryEl.style.backgroundImage = `url("${src}")`;
   memoryEl.classList.remove("hidden");
   requestAnimationFrame(() => memoryEl.classList.add("visible"));
+}
+
+function renderJournal() {
+  journalEntriesEl.replaceChildren();
+  journalEntries.forEach(entry => {
+    const row = document.createElement("div");
+    row.className = `journal-entry ${entry.kind || ""}`;
+    const time = document.createElement("span");
+    time.className = "journal-entry-time";
+    time.textContent = entry.time;
+    row.append(time, document.createTextNode(entry.text));
+    journalEntriesEl.appendChild(row);
+  });
+  if (journalOpen) journalEntriesEl.scrollTop = journalEntriesEl.scrollHeight;
+}
+
+function persistJournal() {
+  try {
+    localStorage.setItem("pokazaniya_journal", JSON.stringify(journalEntries));
+  } catch (error) {
+    // The in-memory journal remains available if browser storage is full.
+  }
+}
+
+function addJournalEntry(kind, text) {
+  journalEntries.push({
+    kind,
+    text: String(text || ""),
+    time: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+  });
+  persistJournal();
+  renderJournal();
+}
+
+function elapsedSessionMs() {
+  return sessionElapsedMs + (sessionSegmentStartedAt === null ? 0 : performance.now() - sessionSegmentStartedAt);
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  return `${String(minutes).padStart(2, "0")} мин ${String(totalSeconds % 60).padStart(2, "0")} сек`;
+}
+
+function renderSessionDuration() {
+  const durationEl = document.getElementById("journal-duration");
+  if (durationEl) durationEl.textContent = `Время прохождения: ${formatDuration(elapsedSessionMs())}`;
+}
+
+function startSessionClock(restoredMs = 0) {
+  sessionElapsedMs = Math.max(0, Number(restoredMs) || 0);
+  sessionSegmentStartedAt = performance.now();
+  if (sessionClockTimer) clearInterval(sessionClockTimer);
+  sessionClockTimer = setInterval(renderSessionDuration, 1000);
+  renderSessionDuration();
+}
+
+function stopSessionClock() {
+  if (sessionSegmentStartedAt !== null) {
+    sessionElapsedMs += performance.now() - sessionSegmentStartedAt;
+    sessionSegmentStartedAt = null;
+  }
+  if (sessionClockTimer) clearInterval(sessionClockTimer);
+  sessionClockTimer = null;
+  renderSessionDuration();
+  return sessionElapsedMs;
+}
+
+function setJournalOpen(open) {
+  journalOpen = Boolean(open);
+  journalPanel.classList.toggle("hidden", !journalOpen);
+  journalToggle.setAttribute("aria-expanded", String(journalOpen));
+  journalToggle.setAttribute("aria-label", journalOpen ? "Закрыть журнал" : "Открыть журнал");
+  if (journalOpen) {
+    renderJournal();
+    journalEntriesEl.scrollTop = journalEntriesEl.scrollHeight;
+  }
 }
 
 function updateSilhouette() {
@@ -183,6 +268,7 @@ if (mainMenu) mainMenu.classList.add('hidden');
   hideAllTexts();
   hideMemory();
   gestureHint.classList.add("hidden");
+  journalToggle.classList.remove("hidden");
   choicesEl.classList.add("hidden");
   updateSilhouette();
 
@@ -190,10 +276,12 @@ if (mainMenu) mainMenu.classList.add('hidden');
   const internalText = typeof q.internal === "function" ? q.internal() : q.internal;
   internalEl.textContent = internalText;
   show(internalEl);
+  addJournalEntry("question", `Вопрос ${currentIndex + 1}: ${internalText}`);
 
   setTimeout(() => {
     renderChoices(q.options);
     choicesEl.classList.remove("hidden");
+    addJournalEntry("options", `Показаны варианты: ${q.options.map(option => option.label).join(" / ")}`);
   }, 500);
 }
 
@@ -206,6 +294,8 @@ function selectChoice(option, button) {
   selectedButton.classList.add("selected");
   innerEl.textContent = option.inner || "";
   show(innerEl);
+  addJournalEntry("choice", `Выбран вариант: ${option.label}`);
+  addJournalEntry("thought", `Мысль героя: ${option.inner || ""}`);
   gestureHint.classList.remove("hidden");
   phase = "selected";
 }
@@ -300,21 +390,37 @@ function showVisualEvent(event) {
   if (!event) return 0;
   if (typeof event === "string") {
     showMemory(event);
+    addJournalEntry("event", `Визуальное событие: ${event}`);
     return 1600;
   }
   if (event.type === "memory" && event.src) {
     showMemory(event.src);
+    addJournalEntry("event", `Визуальное событие: ${event.label || event.src}`);
     return Number(event.duration) || 1600;
   }
   if (event.type === "pressure") {
     silhouette.classList.add("reveal-1");
+    addJournalEntry("event", `Визуальное событие: ${event.label || "изменилось проявление допрашивающего"}`);
     return Number(event.duration) || 1200;
   }
+  addJournalEntry("event", `Визуальное событие: ${event.label || event.type || "событие"}`);
   return Number(event.duration) || 0;
 }
 
 function waitFor(ms, token) {
-  return new Promise(resolve => setTimeout(() => resolve(token === flowToken), ms));
+  return new Promise(resolve => {
+    let remaining = ms;
+    let previous = performance.now();
+    const tick = () => {
+      if (token !== flowToken) return resolve(false);
+      const now = performance.now();
+      if (!journalOpen) remaining -= now - previous;
+      previous = now;
+      if (remaining <= 0) return resolve(true);
+      setTimeout(tick, Math.min(100, Math.max(20, remaining)));
+    };
+    setTimeout(tick, Math.min(100, Math.max(20, remaining)));
+  });
 }
 
 async function confirmChoice() {
@@ -329,10 +435,12 @@ async function confirmChoice() {
   innerEl.classList.add("hidden");
   choicesEl.classList.add("hidden");
   hideMemory();
+  addJournalEntry("choice", `Ответ подтверждён жестом: ${option.label}`);
   applyEffects(option);
 
   spokenEl.textContent = option.spoken || "";
   show(spokenEl);
+  addJournalEntry("spoken", `Произнесено: ${option.spoken || ""}`);
   const spokenDuration = Math.min(4800, Math.max(1800, (option.spoken || "").length * 34));
   if (!await waitFor(spokenDuration, token)) return;
 
@@ -355,6 +463,8 @@ function showEnding() {
   choicesEl.classList.add("hidden");
   
   const endingText = getEnding();
+  const duration = stopSessionClock();
+  addJournalEntry("event", `Допрос завершён. Открыта концовка. Время прохождения: ${formatDuration(duration)}.`);
   internalEl.textContent = endingText;
   show(internalEl);
   updateSilhouette();
@@ -442,11 +552,14 @@ document.body.addEventListener("click", () => {
 // Вопрос запускается только после нажатия «Начать» или успешной загрузки.
 // ===== СОХРАНЕНИЕ =====
 function saveGame() {
+  addJournalEntry("event", "Игра сохранена.");
   const saveData = {
     state: state,
     currentIndex: currentIndex,
     phase: phase,
-    isEndingShown: isEndingShown
+    isEndingShown: isEndingShown,
+    journalEntries: journalEntries,
+    sessionElapsedMs: elapsedSessionMs()
   };
   try {
     localStorage.setItem('pokazaniya_save', JSON.stringify(saveData));
@@ -469,7 +582,20 @@ function loadGame() {
     Object.assign(state, data.state);
     state.player = { ...state.player, ...(data.state?.player || {}) };
     state.interrogator = { ...state.interrogator, ...(data.state?.interrogator || {}) };
+    if (Array.isArray(data.journalEntries)) {
+      journalEntries = data.journalEntries;
+    } else {
+      try {
+        const savedJournal = JSON.parse(localStorage.getItem("pokazaniya_journal") || "[]");
+        journalEntries = Array.isArray(savedJournal) ? savedJournal : [];
+      } catch (error) {
+        journalEntries = [];
+      }
+    }
+    renderJournal();
+    setJournalOpen(false);
     currentIndex = Math.max(0, Math.min(Number(data.currentIndex) || 0, questions.length));
+    startSessionClock(data.sessionElapsedMs || 0);
 
     // Сохранение доступно на экране финала: повторно отрисовываем его.
     isEndingShown = false;
@@ -499,6 +625,8 @@ function showNotification(text) {
 // Старт
 if (btnStart) {
   btnStart.addEventListener('click', () => {
+    resetJournal();
+    startSessionClock();
     if (mainMenu) mainMenu.classList.add('hidden');
     startQuestion();
   });
@@ -523,3 +651,16 @@ if (btnRestart) {
 if (btnSave) {
   btnSave.addEventListener('click', saveGame);
 }
+
+journalToggle.addEventListener("click", () => setJournalOpen(!journalOpen));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && journalOpen) setJournalOpen(false);
+});
+
+function resetJournal() {
+  journalEntries = [];
+  persistJournal();
+  renderJournal();
+  addJournalEntry("event", "Новая запись начата.");
+}
+
