@@ -10,7 +10,7 @@ const choicesEl = document.getElementById("choices");
 const silhouette = document.getElementById("silhouette");
 const head = document.getElementById("head");
 const memoryEl = document.getElementById("memory");
-const clickIndicator = document.getElementById("click-indicator");
+const gestureHint = document.getElementById("gesture-hint");
 // ===== МЕНЮ =====
 const mainMenu = document.getElementById('main-menu');
 const endMenu = document.getElementById('end-menu');
@@ -44,9 +44,12 @@ const state = {
 };
 // ===== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =====
 let currentIndex = 0;
-let phase = "waiting";
-let lastOption = null;
-let soundLocked = false;
+let phase = "question";
+let selectedOption = null;
+let selectedButton = null;
+let activeDrag = null;
+let flowToken = 0;
+let memoryHideTimer = null;
 let isEndingShown = false;
 let audioCtx = null;
 
@@ -67,20 +70,6 @@ function show(el) {
   requestAnimationFrame(() => el.classList.add("visible"));
 }
 
-function showClickIndicator() {
-  if (clickIndicator) {
-    clickIndicator.classList.remove("hidden");
-    requestAnimationFrame(() => clickIndicator.classList.add("visible"));
-  }
-}
-
-function hideClickIndicator() {
-  if (clickIndicator) {
-    clickIndicator.classList.remove("visible");
-    clickIndicator.classList.add("hidden");
-  }
-}
-
 function hideAllTexts() {
   [internalEl, spokenEl, innerEl].forEach(el => {
     el.classList.remove("visible");
@@ -90,15 +79,20 @@ function hideAllTexts() {
 }
 
 function hideMemory() {
+  if (memoryHideTimer) clearTimeout(memoryHideTimer);
+  memoryHideTimer = null;
   memoryEl.classList.remove("visible");
-  setTimeout(() => {
+  memoryHideTimer = setTimeout(() => {
     memoryEl.classList.add("hidden");
     memoryEl.style.backgroundImage = "";
+    memoryHideTimer = null;
   }, 600);
 }
 
 function showMemory(src) {
   if (!src) return;
+  if (memoryHideTimer) clearTimeout(memoryHideTimer);
+  memoryHideTimer = null;
   memoryEl.style.backgroundImage = `url("${src}")`;
   memoryEl.classList.remove("hidden");
   requestAnimationFrame(() => memoryEl.classList.add("visible"));
@@ -155,14 +149,20 @@ function getEnding() {
 
 function renderChoices(options) {
   choicesEl.innerHTML = "";
-  options.forEach((opt) => {
+  options.forEach((opt, index) => {
     const btn = document.createElement("button");
     btn.className = "choice";
     btn.textContent = opt.label;
+    btn.type = "button";
+    btn.dataset.choiceIndex = String(index);
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      choose(opt);
+      selectChoice(opt, btn);
     });
+    btn.addEventListener("pointerdown", (e) => beginChoiceDrag(e, btn));
+    btn.addEventListener("pointermove", moveChoiceDrag);
+    btn.addEventListener("pointerup", endChoiceDrag);
+    btn.addEventListener("pointercancel", cancelChoiceDrag);
     choicesEl.appendChild(btn);
   });
 }
@@ -175,11 +175,14 @@ if (mainMenu) mainMenu.classList.add('hidden');
     return;
   }
 
-  phase = "waiting";
-  soundLocked = false;
+  flowToken += 1;
+  phase = "question";
+  selectedOption = null;
+  selectedButton = null;
+  activeDrag = null;
   hideAllTexts();
   hideMemory();
-  hideClickIndicator();
+  gestureHint.classList.add("hidden");
   choicesEl.classList.add("hidden");
   updateSilhouette();
 
@@ -194,11 +197,72 @@ if (mainMenu) mainMenu.classList.add('hidden');
   }, 500);
 }
 
-async function choose(option) {
-  if (phase !== "waiting" || soundLocked) return;
+function selectChoice(option, button) {
+  if (phase !== "question" && phase !== "selected") return;
 
-  lastOption = option;
-  
+  if (selectedButton) selectedButton.classList.remove("selected");
+  selectedOption = option;
+  selectedButton = button;
+  selectedButton.classList.add("selected");
+  innerEl.textContent = option.inner || "";
+  show(innerEl);
+  gestureHint.classList.remove("hidden");
+  phase = "selected";
+}
+
+function beginChoiceDrag(event, button) {
+  if (phase !== "selected" || button !== selectedButton || event.button > 0) return;
+  event.preventDefault();
+  activeDrag = {
+    pointerId: event.pointerId,
+    button,
+    startX: event.clientX,
+    startY: event.clientY,
+    moved: false
+  };
+  button.setPointerCapture(event.pointerId);
+  button.classList.add("dragging");
+}
+
+function moveChoiceDrag(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  const dx = event.clientX - activeDrag.startX;
+  const dy = event.clientY - activeDrag.startY;
+  if (Math.abs(dx) + Math.abs(dy) > 10) activeDrag.moved = true;
+  if (activeDrag.moved) {
+    activeDrag.button.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  }
+}
+
+function isOverInterrogator(x, y) {
+  const target = head.getBoundingClientRect();
+  const horizontalPadding = Math.max(28, target.width * 0.5);
+  const verticalPadding = Math.max(24, target.height * 0.3);
+  return x >= target.left - horizontalPadding && x <= target.right + horizontalPadding &&
+    y >= target.top - verticalPadding && y <= target.bottom + verticalPadding;
+}
+
+function endChoiceDrag(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  const drag = activeDrag;
+  activeDrag = null;
+  drag.button.classList.remove("dragging");
+  drag.button.style.transform = "";
+  if (drag.button.hasPointerCapture(event.pointerId)) drag.button.releasePointerCapture(event.pointerId);
+
+  if (drag.moved && isOverInterrogator(event.clientX, event.clientY)) {
+    confirmChoice();
+  }
+}
+
+function cancelChoiceDrag(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  activeDrag.button.classList.remove("dragging");
+  activeDrag.button.style.transform = "";
+  activeDrag = null;
+}
+
+function applyEffects(option) {
   const effects = option.effects || {};
   
   if (effects.truth) state.truth += effects.truth;
@@ -221,48 +285,62 @@ async function choose(option) {
     }
   }
 
-  choicesEl.classList.add("hidden");
-  spokenEl.textContent = option.spoken;
-  show(spokenEl);
-  phase = "spoken";
-
-  soundLocked = true;
-  // Заменил сломанный звук на простую паузу
-  await new Promise(r => setTimeout(r, 300));
-  soundLocked = false;
-  
-  showClickIndicator();
+  updateSilhouette();
 }
 
-function advance() {
-  if (soundLocked) return;
+function resolveVisualEvent(option, question) {
+  if (option.visualEvent) return option.visualEvent;
+  if (question.visualEvent) return question.visualEvent;
+  // Compatibility for existing scenario data while choices are migrated to
+  // their own answer-specific visual events.
+  return question.memory ? { type: "memory", src: question.memory } : null;
+}
 
-  if (phase === "spoken") {
-    innerEl.textContent = lastOption.inner;
-    show(innerEl);
-    phase = "inner";
-    showClickIndicator();
-    return;
+function showVisualEvent(event) {
+  if (!event) return 0;
+  if (typeof event === "string") {
+    showMemory(event);
+    return 1600;
   }
+  if (event.type === "memory" && event.src) {
+    showMemory(event.src);
+    return Number(event.duration) || 1600;
+  }
+  if (event.type === "pressure") {
+    silhouette.classList.add("reveal-1");
+    return Number(event.duration) || 1200;
+  }
+  return Number(event.duration) || 0;
+}
 
-  if (phase === "inner") {
-    const q = questions[currentIndex];
-    if (q.memory) {
-      showMemory(q.memory);
-      phase = "memory";
-      showClickIndicator();
-      return;
-    }
-    currentIndex += 1;
-    startQuestion();
-    return;
-  }
+function waitFor(ms, token) {
+  return new Promise(resolve => setTimeout(() => resolve(token === flowToken), ms));
+}
 
-  if (phase === "memory") {
-    hideMemory();
-    currentIndex += 1;
-    startQuestion();
-  }
+async function confirmChoice() {
+  if (phase !== "selected" || !selectedOption) return;
+
+  const option = selectedOption;
+  const question = questions[currentIndex];
+  const token = flowToken;
+  phase = "presenting";
+  gestureHint.classList.add("hidden");
+  innerEl.classList.remove("visible");
+  innerEl.classList.add("hidden");
+  choicesEl.classList.add("hidden");
+  hideMemory();
+  applyEffects(option);
+
+  spokenEl.textContent = option.spoken || "";
+  show(spokenEl);
+  const spokenDuration = Math.min(4800, Math.max(1800, (option.spoken || "").length * 34));
+  if (!await waitFor(spokenDuration, token)) return;
+
+  const visualDuration = showVisualEvent(resolveVisualEvent(option, question));
+  if (visualDuration && !await waitFor(visualDuration, token)) return;
+
+  currentIndex += 1;
+  startQuestion();
 }
 
 function showEnding() {
@@ -270,10 +348,10 @@ function showEnding() {
   isEndingShown = true;
   
   phase = "done";
-  soundLocked = false;
+  flowToken += 1;
   hideAllTexts();
   hideMemory();
-  hideClickIndicator();
+  gestureHint.classList.add("hidden");
   choicesEl.classList.add("hidden");
   
   const endingText = getEnding();
@@ -289,15 +367,6 @@ if (endMenu) {
   endText.textContent = endingText;
 }
 }
-
-// ===== ОБРАБОТЧИК КЛИКОВ =====
-document.body.addEventListener("click", (e) => {
-  if (e.target.closest('.choice')) return;
-  if (soundLocked) return;
-  if (phase === "spoken" || phase === "inner" || phase === "memory") {
-    advance();
-  }
-});
 
 // ===== ЗАЦИКЛЕННЫЙ ЭМБИЕНТ =====
 function startAmbientSound() {
@@ -408,7 +477,7 @@ function loadGame() {
     if (endMenu) endMenu.classList.add('hidden');
     hideAllTexts();
     hideMemory();
-    hideClickIndicator();
+    gestureHint.classList.add("hidden");
     choicesEl.classList.add("hidden");
     startQuestion();
 
