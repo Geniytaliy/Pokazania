@@ -20,10 +20,15 @@
     <div class="dialogue" id="dialogue">
       <div id="internal" class="line internal hidden"></div>
       <div id="spoken" class="line spoken hidden"></div>
-      <div id="inner-response" class="line inner-response hidden"></div>
     </div>
 
+    <div id="inner-response" class="line inner-response hidden"></div>
+
     <div id="choices" class="choices hidden"></div>
+
+    <div id="gesture-hint" class="gesture-hint hidden" aria-live="polite">
+      Перетащите выбранный ответ к допрашивающему
+    </div>
 
     <div id="memory" class="memory hidden"></div>
     <!-- СТАРТОВОЕ МЕНЮ -->
@@ -48,7 +53,6 @@
   </div>
 </div>
 
-    <div id="click-indicator" class="click-indicator hidden">✦</div>
   </div>
 
   <script src="scenario/endings.js"></script>
