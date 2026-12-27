@@ -61,6 +61,7 @@ let audioCtx = null;
 let sessionElapsedMs = 0;
 let sessionSegmentStartedAt = null;
 let sessionClockTimer = null;
+let visibilityResumeEpoch = 0;
 
 function ensureAudio() {
   if (!audioCtx) {
@@ -189,11 +190,13 @@ function resumeSessionClock() {
 }
 
 function setJournalOpen(open) {
+  const wasOpen = journalOpen;
   journalOpen = Boolean(open);
   journalPanel.classList.toggle("hidden", !journalOpen);
   journalBackdrop.classList.toggle("hidden", !journalOpen);
   journalToggle.setAttribute("aria-expanded", String(journalOpen));
   journalToggle.setAttribute("aria-label", journalOpen ? "Закрыть журнал" : "Открыть журнал");
+  if (journalOpen !== wasOpen) addJournalEntry("event", journalOpen ? "Журнал открыт." : "Журнал закрыт.");
   if (journalOpen) {
     renderJournal();
     journalEntriesEl.scrollTop = journalEntriesEl.scrollHeight;
@@ -305,6 +308,7 @@ if (mainMenu) mainMenu.classList.add('hidden');
 }
 
 function selectChoice(option, button) {
+  if (journalOpen) return;
   if (phase !== "question" && phase !== "selected") return;
 
   if (selectedButton) selectedButton.classList.remove("selected");
@@ -320,6 +324,7 @@ function selectChoice(option, button) {
 }
 
 function beginChoiceDrag(event, button) {
+  if (journalOpen) return;
   if (phase !== "selected" || button !== selectedButton || event.button > 0) return;
   event.preventDefault();
   activeDrag = {
@@ -334,6 +339,7 @@ function beginChoiceDrag(event, button) {
 }
 
 function moveChoiceDrag(event) {
+  if (journalOpen) return;
   if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
   const dx = event.clientX - activeDrag.startX;
   const dy = event.clientY - activeDrag.startY;
@@ -430,10 +436,15 @@ function waitFor(ms, token) {
   return new Promise(resolve => {
     let remaining = ms;
     let previous = performance.now();
+    let observedResumeEpoch = visibilityResumeEpoch;
     const tick = () => {
       if (token !== flowToken) return resolve(false);
       const now = performance.now();
-      if (!journalOpen) remaining -= now - previous;
+      if (visibilityResumeEpoch !== observedResumeEpoch) {
+        observedResumeEpoch = visibilityResumeEpoch;
+      } else if (!journalOpen && !document.hidden) {
+        remaining -= now - previous;
+      }
       previous = now;
       if (remaining <= 0) return resolve(true);
       setTimeout(tick, Math.min(100, Math.max(20, remaining)));
@@ -443,6 +454,7 @@ function waitFor(ms, token) {
 }
 
 async function confirmChoice() {
+  if (journalOpen) return;
   if (phase !== "selected" || !selectedOption) return;
 
   const option = selectedOption;
@@ -615,7 +627,6 @@ function loadGame() {
     renderJournal();
     setJournalOpen(false);
     currentIndex = Math.max(0, Math.min(Number(data.currentIndex) || 0, questions.length));
-    startSessionClock(data.sessionElapsedMs || 0);
 
     const savedEndingShown = Boolean(data.isEndingShown);
     // У готовой концовки повторно рисуем экран, не запуская таймер и не дублируя запись.
@@ -690,8 +701,15 @@ document.addEventListener("keydown", event => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pauseSessionClock();
-  else resumeSessionClock();
+  if (document.hidden) {
+    pauseSessionClock();
+    if (sessionClockTimer) addJournalEntry("event", "Вкладка скрыта; таймер прохождения остановлен.");
+  }
+  else {
+    visibilityResumeEpoch += 1;
+    resumeSessionClock();
+    if (sessionClockTimer) addJournalEntry("event", "Игра продолжена после возврата во вкладку.");
+  }
 });
 
 function resetJournal() {
