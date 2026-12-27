@@ -236,8 +236,8 @@ function moveChoiceDrag(event) {
 
 function isOverInterrogator(x, y) {
   const target = head.getBoundingClientRect();
-  const horizontalPadding = Math.max(50, target.width * 0.8);
-  const verticalPadding = Math.max(42, target.height * 0.45);
+  const horizontalPadding = Math.max(28, target.width * 0.5);
+  const verticalPadding = Math.max(24, target.height * 0.3);
   return x >= target.left - horizontalPadding && x <= target.right + horizontalPadding &&
     y >= target.top - verticalPadding && y <= target.bottom + verticalPadding;
 }
