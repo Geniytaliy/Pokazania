@@ -32,7 +32,8 @@
 
     <button id="btn-journal" class="journal-toggle hidden" type="button"
       aria-label="Открыть журнал" aria-expanded="false" title="Журнал">▤</button>
-    <aside id="journal-panel" class="journal-panel hidden" aria-label="Журнал прохождения">
+    <div id="journal-backdrop" class="journal-backdrop hidden" aria-hidden="true"></div>
+    <aside id="journal-panel" class="journal-panel hidden" role="dialog" aria-modal="true" aria-label="Журнал прохождения">
       <header class="journal-header">
         <h2>Журнал</h2>
         <span>Запись прохождения</span>
