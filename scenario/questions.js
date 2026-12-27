@@ -289,7 +289,6 @@ const questions = [
   // ХОД 12
   {
     internal: "Ты знаешь, что такое RACHE?",
-    memory: "assets/memory-05.jpg",
     options: [
       {
         label: "Нет. Но теперь это слово не выходит из головы.",
@@ -996,3 +995,4 @@ const questions = [
     ]
   }
 ];
+
