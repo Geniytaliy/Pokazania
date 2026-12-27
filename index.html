@@ -30,6 +30,17 @@
       Перетащите выбранный ответ к допрашивающему
     </div>
 
+    <button id="btn-journal" class="journal-toggle hidden" type="button"
+      aria-label="Открыть журнал" aria-expanded="false" title="Журнал">▤</button>
+    <aside id="journal-panel" class="journal-panel hidden" aria-label="Журнал прохождения">
+      <header class="journal-header">
+        <h2>Журнал</h2>
+        <span>Запись прохождения</span>
+        <span id="journal-duration">Время прохождения: 00 мин 00 сек</span>
+      </header>
+      <div id="journal-entries" class="journal-entries" aria-live="polite"></div>
+    </aside>
+
     <div id="memory" class="memory hidden"></div>
     <!-- СТАРТОВОЕ МЕНЮ -->
 <div id="main-menu" class="menu-overlay">
@@ -60,3 +71,4 @@
   <script src="script.js"></script>
 </body>
 </html>
+
