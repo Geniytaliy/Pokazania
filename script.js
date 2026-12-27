@@ -13,6 +13,7 @@ const memoryEl = document.getElementById("memory");
 const gestureHint = document.getElementById("gesture-hint");
 const journalToggle = document.getElementById("btn-journal");
 const journalPanel = document.getElementById("journal-panel");
+const journalBackdrop = document.getElementById("journal-backdrop");
 const journalEntriesEl = document.getElementById("journal-entries");
 // ===== МЕНЮ =====
 const mainMenu = document.getElementById('main-menu');
@@ -190,6 +191,7 @@ function resumeSessionClock() {
 function setJournalOpen(open) {
   journalOpen = Boolean(open);
   journalPanel.classList.toggle("hidden", !journalOpen);
+  journalBackdrop.classList.toggle("hidden", !journalOpen);
   journalToggle.setAttribute("aria-expanded", String(journalOpen));
   journalToggle.setAttribute("aria-label", journalOpen ? "Закрыть журнал" : "Открыть журнал");
   if (journalOpen) {
