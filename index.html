@@ -20,10 +20,28 @@
     <div class="dialogue" id="dialogue">
       <div id="internal" class="line internal hidden"></div>
       <div id="spoken" class="line spoken hidden"></div>
-      <div id="inner-response" class="line inner-response hidden"></div>
     </div>
 
+    <div id="inner-response" class="line inner-response hidden" aria-live="polite"><span class="thought-icon" aria-hidden="true">◌</span><span id="inner-response-text"></span></div>
+
     <div id="choices" class="choices hidden"></div>
+
+    <div id="gesture-hint" class="gesture-hint hidden" aria-live="polite">
+      Удерживайте ответ, чтобы прочитать свои мысли. Перетащите к собеседнику или свайпните вверх.
+    </div>
+
+    <button id="btn-journal" class="journal-toggle hidden" type="button"
+      aria-label="Открыть журнал" aria-expanded="false" title="Журнал">▤</button>
+    <button id="btn-quick-save" class="journal-toggle save-toggle hidden" type="button" aria-label="Сохранить игру" title="Сохранить игру">💾</button>
+    <div id="journal-backdrop" class="journal-backdrop hidden" aria-hidden="true"></div>
+    <aside id="journal-panel" class="journal-panel hidden" role="dialog" aria-modal="true" aria-label="Журнал прохождения">
+      <header class="journal-header">
+        <h2>Журнал</h2>
+        <span>Запись прохождения</span>
+        <span id="journal-duration">Время прохождения: 00 мин 00 сек</span>
+      </header>
+      <div id="journal-entries" class="journal-entries" aria-live="polite"></div>
+    </aside>
 
     <div id="memory" class="memory hidden"></div>
     <!-- СТАРТОВОЕ МЕНЮ -->
@@ -48,11 +66,12 @@
   </div>
 </div>
 
-    <div id="click-indicator" class="click-indicator hidden">✦</div>
   </div>
 
   <script src="scenario/endings.js"></script>
   <script src="scenario/questions.js"></script>
+  <script src="scenario/bonuses.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
+
