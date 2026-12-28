@@ -247,7 +247,7 @@ function getDominantRole(roleObject) {
 function getEnding() {
   const playerRole = getDominantRole(state.player);
   const interrogatorRole = getDominantRole(state.interrogator);
-  if (!playerRole || !interrogatorRole) return "Разговор окончен. Но показания не сложились в единственную версию. За дверью по-прежнему темно. Кто был здесь — и кто задавал вопросы? Ответ остаётся открытым.";
+  if (!playerRole || !interrogatorRole) return neutralEnding;
   return endings[playerRole]?.[interrogatorRole] || "Разговор окончен. История — ещё нет.";
 }
 function renderChoices(options) {
