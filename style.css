@@ -550,3 +550,13 @@ body {
 .thought-icon { color: #d7bf79; margin-right: .55em; }
 #inner-response { color: #d7bf79; }
 @media (max-width: 768px) { .save-toggle { top: 60px; right: 10px; } }
+
+/* Одноразовые бонусные ответы первого акта */
+.bonus-choice {
+  border-color: rgba(215, 191, 121, 0.65);
+  color: #e6d39a;
+}
+.bonus-choice.selected {
+  border-color: #e6d39a;
+  background: rgba(57, 48, 28, 0.96);
+}
