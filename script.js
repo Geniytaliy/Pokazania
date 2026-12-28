@@ -30,6 +30,7 @@ const endIcon = document.getElementById('end-icon');
 
 // ===== СОСТОЯНИЕ =====
 const state = {
+  testimony: {},
   truth: 0,
   lie: 0,
   silence: 0,
@@ -294,7 +295,10 @@ if (mainMenu) mainMenu.classList.add('hidden');
   updateSilhouette();
 
   const q = questions[currentIndex];
-  const internalText = typeof q.internal === "function" ? q.internal() : q.internal;
+  const baseInternalText = typeof q.internal === "function" ? q.internal() : q.internal;
+  const followUps = getContinuityPrompts(currentIndex);
+  const internalText = [baseInternalText, ...followUps].join(" ");
+  if (followUps.length) addJournalEntry("event", "Следователь сопоставил ответ с предыдущими показаниями.");
   const questionToken = flowToken;
   internalEl.textContent = internalText;
   show(internalEl);
@@ -375,6 +379,22 @@ function cancelChoiceDrag(event) {
   clearChoiceDrag(drag);
   cancelSelectedChoice(drag.button, "Жест выбора отменён.");
 }
+function getContinuityPrompts(index) {
+  const priorAnswers = state.testimony || {};
+  return actOneContinuity
+    .filter(rule => rule.to === index &&
+      rule.answers.includes(priorAnswers[rule.from]) &&
+      (rule.targets === undefined || rule.targets.includes(priorAnswers[rule.to])))
+    .map(rule => rule.text);
+}
+
+function recordTestimony(index, option, question) {
+  const answerIndex = question.options.indexOf(option);
+  if (answerIndex < 0) return false;
+  state.testimony[index] = answerIndex;
+  return true;
+}
+
 function applyEffects(option) {
   const effects = option.effects || {};
   
@@ -465,6 +485,7 @@ async function confirmChoice() {
   choicesEl.classList.add("hidden");
   hideMemory();
   addJournalEntry("choice", `Ответ подтверждён жестом: ${option.label}`);
+  recordTestimony(currentIndex, option, question);
   applyEffects(option);
 
   spokenEl.textContent = option.spoken || "";
@@ -615,6 +636,7 @@ function loadGame() {
     
     // Восстанавливаем накопленные показатели, включая вложенные объекты.
     Object.assign(state, data.state);
+    state.testimony = { ...(data.state?.testimony || {}) };
     state.player = { ...state.player, ...(data.state?.player || {}) };
     state.interrogator = { ...state.interrogator, ...(data.state?.interrogator || {}) };
     if (Array.isArray(data.journalEntries)) {
