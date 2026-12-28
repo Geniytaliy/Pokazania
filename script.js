@@ -31,6 +31,7 @@ const endIcon = document.getElementById('end-icon');
 // ===== СОСТОЯНИЕ =====
 const state = {
   testimony: {},
+  usedBonuses: [],
   truth: 0,
   lie: 0,
   silence: 0,
@@ -65,6 +66,7 @@ let sessionElapsedMs = 0;
 let sessionSegmentStartedAt = null;
 let sessionClockTimer = null;
 let visibilityResumeEpoch = 0;
+let currentBaseInternalText = "";
 
 function ensureAudio() {
   if (!audioCtx) {
@@ -255,7 +257,7 @@ function renderChoices(options) {
   choicesEl.innerHTML = "";
   options.forEach((opt, index) => {
     const btn = document.createElement("button");
-    btn.className = "choice";
+    btn.className = "choice" + (opt.bonusId ? " bonus-choice" : "");
     btn.textContent = opt.label;
     btn.type = "button";
     btn.dataset.choiceIndex = String(index);
@@ -295,20 +297,18 @@ if (mainMenu) mainMenu.classList.add('hidden');
   updateSilhouette();
 
   const q = questions[currentIndex];
-  const baseInternalText = typeof q.internal === "function" ? q.internal() : q.internal;
-  const followUps = getContinuityPrompts(currentIndex);
-  const internalText = [baseInternalText, ...followUps].join(" ");
-  if (followUps.length) addJournalEntry("event", "Следователь сопоставил ответ с предыдущими показаниями.");
+  currentBaseInternalText = typeof q.internal === "function" ? q.internal() : q.internal;
   const questionToken = flowToken;
-  internalEl.textContent = internalText;
+  internalEl.textContent = currentBaseInternalText;
   show(internalEl);
-  addJournalEntry("question", `Вопрос ${currentIndex + 1}: ${internalText}`);
+  addJournalEntry("question", `Вопрос ${currentIndex + 1}: ${currentBaseInternalText}`);
 
   waitFor(500, questionToken).then(completed => {
     if (!completed || questionToken !== flowToken) return;
-    renderChoices(q.options);
+    const availableOptions = [...q.options, ...getAvailableBonuses(currentIndex)];
+    renderChoices(availableOptions);
     choicesEl.classList.remove("hidden");
-    addJournalEntry("options", `Показаны варианты: ${q.options.map(option => option.label).join(" / ")}`);
+    addJournalEntry("options", `Показаны варианты: ${availableOptions.map(option => option.label).join(" / ")}`);
   });
 }
 
@@ -320,6 +320,10 @@ function selectChoice(option, button) {
   selectedOption = option;
   selectedButton = button;
   selectedButton.classList.add("selected");
+  const candidateIndex = questions[currentIndex].options.indexOf(option);
+  const followUps = getContinuityPrompts(currentIndex, candidateIndex);
+  internalEl.textContent = [currentBaseInternalText, ...followUps].join(" ");
+  if (followUps.length) addJournalEntry("event", `Следователь сопоставил выбранный ответ с предыдущими показаниями: ${followUps.join(" ")}`);
   innerTextEl.textContent = option.inner || "";
   show(innerEl);
   addJournalEntry("choice", `Выбран вариант: ${option.label}`);
@@ -368,6 +372,7 @@ function cancelSelectedChoice(button, message) {
   selectedButton = null;
   selectedOption = null;
   phase = "question";
+  internalEl.textContent = currentBaseInternalText;
   innerEl.classList.remove("visible");
   innerEl.classList.add("hidden");
   gestureHint.classList.add("hidden");
@@ -379,16 +384,31 @@ function cancelChoiceDrag(event) {
   clearChoiceDrag(drag);
   cancelSelectedChoice(drag.button, "Жест выбора отменён.");
 }
-function getContinuityPrompts(index) {
+function getContinuityPrompts(index, candidateIndex) {
   const priorAnswers = state.testimony || {};
   return actOneContinuity
     .filter(rule => rule.to === index &&
       rule.answers.includes(priorAnswers[rule.from]) &&
-      (rule.targets === undefined || rule.targets.includes(priorAnswers[rule.to])))
+      (rule.targets === undefined || rule.targets.includes(candidateIndex)))
     .map(rule => rule.text);
 }
 
+function getAvailableBonuses(index) {
+  return actOneBonuses
+    .filter(bonus => bonus.at === index && !state.usedBonuses.includes(bonus.id))
+    .filter(bonus => bonus.earn.reduce((count, [questionIndex, answers]) =>
+      count + (answers.includes(state.testimony[questionIndex]) ? 1 : 0), 0) >= bonus.need)
+    .map(bonus => ({ ...bonus.option, bonusId: bonus.id }));
+}
+
 function recordTestimony(index, option, question) {
+  if (option.bonusId) {
+    if (state.usedBonuses.includes(option.bonusId)) return false;
+    state.usedBonuses.push(option.bonusId);
+    state.testimony[index] = `bonus:${option.bonusId}`;
+    addJournalEntry("event", `Бонус использован: ${option.bonusId}`);
+    return true;
+  }
   const answerIndex = question.options.indexOf(option);
   if (answerIndex < 0) return false;
   state.testimony[index] = answerIndex;
@@ -637,6 +657,7 @@ function loadGame() {
     // Восстанавливаем накопленные показатели, включая вложенные объекты.
     Object.assign(state, data.state);
     state.testimony = { ...(data.state?.testimony || {}) };
+    state.usedBonuses = Array.isArray(data.state?.usedBonuses) ? [...data.state.usedBonuses] : [];
     state.player = { ...state.player, ...(data.state?.player || {}) };
     state.interrogator = { ...state.interrogator, ...(data.state?.interrogator || {}) };
     if (Array.isArray(data.journalEntries)) {
