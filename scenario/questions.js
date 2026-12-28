@@ -2,7 +2,7 @@
 const questions = [
     // ХОД 1
   {
-    internal: "Говори. Ты был в том доме?",
+    internal: "Говори. Ты был в том доме — или только видел его с улицы?",
     memory: "assets/memory-01.jpg",
     options: [
       {
@@ -28,7 +28,7 @@ const questions = [
   
   // ХОД 2
   {
-    internal: "На стене было слово. Ты видел его?",
+    internal: "На стене было слово. Ты видел его своими глазами?",
     memory: "assets/memory-02.jpg",
     options: [
       {
@@ -54,11 +54,7 @@ const questions = [
   
   // ХОД 3
   {
-    internal: () => {
-      if (state.lie >= 2) return "Ты уже несколько раз отрицал. Зачем ты туда пришёл?";
-      if (state.silence >= 2) return "Ты всё время уходишь в сторону. Зачем ты туда пришёл?";
-      return "Зачем ты туда пришёл?";
-    },
+    internal: "Зачем ты оказался у дома в ту ночь?",
     options: [
       {
         label: "Искал человека",
@@ -83,7 +79,7 @@ const questions = [
   
   // ХОД 4
   {
-    internal: "Ты знал, кто лежит на полу?",
+    internal: "Ты узнал человека, лежавшего на полу?",
     memory: "assets/memory-03.jpg",
     options: [
       {
@@ -109,7 +105,7 @@ const questions = [
   
   // ХОД 5
   {
-    internal: "Ты один это сделал?",
+    internal: "Ты вошёл туда один?",
     options: [
       {
         label: "Если была вина — она моя",
@@ -134,7 +130,7 @@ const questions = [
   
   // ХОД 6
   {
-    internal: "Мы снова здесь. Ты надеялся, что всё закончится?",
+    internal: "Когда ты ушёл от дома?",
     options: [
       {
         label: "Я думал, этого хватит",
@@ -159,7 +155,7 @@ const questions = [
   
   // ХОД 7
   {
-    internal: "В доме нашли два флакона. Узнаёшь?",
+    internal: "В доме нашли два флакона. Ты раньше видел такие?",
     memory: "assets/memory-04.jpg",
     options: [
       {
@@ -185,11 +181,7 @@ const questions = [
   
   // ХОД 8
   {
-    internal: () => {
-      if (state.truth >= 4) return "Ты уже многое сказал. Откуда у тебя этот шрам?";
-      if (state.lie >= 4) return "Ты всё отрицаешь. Откуда у тебя этот шрам?";
-      return "Откуда у тебя этот шрам?";
-    },
+    internal: "Откуда у тебя этот шрам?",
     options: [
       {
         label: "Старая рана. Не относится к делу",
@@ -214,7 +206,7 @@ const questions = [
   
   // ХОД 9
   {
-    internal: "Кто ещё знал, что ты придёшь в тот дом?",
+    internal: "Кто знал, что ты окажешься у этого дома?",
     options: [
       {
         label: "Никто. Я молчал",
@@ -239,7 +231,7 @@ const questions = [
   
   // ХОД 10
   {
-    internal: "Если бы можно было вернуть тот вечер — ты поступил бы так же?",
+    internal: "Если бы ты снова оказался у порога, вошёл бы?",
     options: [
       {
         label: "Да. Другого пути не было",
@@ -263,7 +255,7 @@ const questions = [
   },
     // ХОД 11
   {
-    internal: "Ты слышал звук? Перед тем, как войти.",
+    internal: "Перед тем как войти, ты слышал что-нибудь?",
     options: [
       {
         label: "Тишина была тягучей. Слишком тягучей.",
@@ -288,7 +280,7 @@ const questions = [
   
   // ХОД 12
   {
-    internal: "Ты знаешь, что такое RACHE?",
+    internal: "Ты знаешь, что означает RACHE?",
     options: [
       {
         label: "Нет. Но теперь это слово не выходит из головы.",
@@ -313,7 +305,7 @@ const questions = [
   
   // ХОД 13
   {
-    internal: "Твои руки дрожали? Когда ты вышел.",
+    internal: "Что ты делал, когда увидел тело?",
     options: [
       {
         label: "Да. Я не мог их унять.",
@@ -338,7 +330,7 @@ const questions = [
   
   // ХОД 14
   {
-    internal: "Что ты делал с 22:00 до 23:00?",
+    internal: "Где ты был в тот вечер, прежде чем оказаться у дома?",
     options: [
       {
         label: "Ждал. Просто ждал. Не знал, чего.",
@@ -363,7 +355,7 @@ const questions = [
   
   // ХОД 15
   {
-    internal: "У тебя есть алиби? Настоящее.",
+    internal: "Кто может подтвердить твой рассказ?",
     options: [
       {
         label: "Нет. Но я говорю правду.",
@@ -388,13 +380,7 @@ const questions = [
   
   // ХОД 16 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил. Я вижу это в твоих глазах. Но ты не гордишься этим. Ты жалеешь?";
-      if (role === "accomplice") return "Ты помогал. Ты держал его, пока он умирал. Ты чувствуешь вину? Ты жалеешь?";
-      if (role === "witness") return "Ты видел всё. Ты мог остановить. Но ты отвернулся. Ты жалеешь об этом?";
-      return "Ты жалеешь о том, что сделал?";
-    },
+    internal: "Когда ты впервые услышал имя Дреббера?",
     options: [
       {
         label: "Каждый день. Каждую ночь.",
@@ -419,13 +405,7 @@ const questions = [
   
   // ХОД 17 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Если бы можно было повернуть время вспять... Ты бы остановил себя?";
-      if (role === "accomplice") return "Если бы ты знал, чем это кончится... Ты бы пошёл туда?";
-      if (role === "witness") return "Если бы ты мог крикнуть, остановить их... Ты бы сделал это?";
-      return "Если бы ты мог стереть эту ночь?";
-    },
+    internal: "Ты знал Дреббера до той ночи?",
     options: [
       {
         label: "Нет. Это часть меня. Я не могу отрезать прошлое.",
@@ -450,14 +430,7 @@ const questions = [
   
   // ХОД 18 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "investigator") return "Ты знал, что там будет кто-то ещё. Факты говорят об этом. Ты знал?";
-      if (role === "avenger") return "Ты знал, что он будет там. Ты ждал его. Скажи мне правду.";
-      if (role === "puppeteer") return "Ты знал, что там будет кто-то ещё. Ты должен был знать. Это было частью плана.";
-      if (role === "entity") return "Ты знал. Ты всегда знал. Просто не хотел это признавать.";
-      return "Ты знал, что там будет кто-то ещё?";
-    },
+    internal: "В доме мог быть кто-то ещё?",
     options: [
       {
         label: "Знал. Но не думал, что это будет он.",
@@ -482,13 +455,7 @@ const questions = [
   
   // ХОД 19 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Запах крови. Он остаётся с тобой. Ты чувствуешь его прямо сейчас?";
-      if (role === "accomplice") return "Запах металла. И чего-то сладкого. Ты помнишь его?";
-      if (role === "witness") return "Запах пыли. И чего-то старого. Ты чувствуешь его?";
-      return "Ты чувствуешь запах? Прямо сейчас.";
-    },
+    internal: "Ты помнишь запах в комнате?",
     options: [
       {
         label: "Да. Металл. И что-то сладкое.",
@@ -513,14 +480,7 @@ const questions = [
   
   // ХОД 20 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "investigator") return "Факты против тебя. Слова — твоё единственное оружие. Ты хочешь, чтобы я поверил?";
-      if (role === "avenger") return "Ты просишь веры? После того, как я видел, что ты сделал? Ты серьёзно?";
-      if (role === "puppeteer") return "Вера... Как интересно. Ты хочешь, чтобы я поверил? Или ты просто хочешь, чтобы я перестал копать?";
-      if (role === "entity") return "Вера — это когда ты веришь в то, чего нет. Ты хочешь, чтобы я поверил в твою невиновность?";
-      return "Ты хочешь, чтобы я поверил тебе?";
-    },
+    internal: "Как ты понял, что человек на полу мёртв?",
     options: [
       {
         label: "Это всё, что мне нужно.",
@@ -544,13 +504,7 @@ const questions = [
   },
     // ХОД 21 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил. Но кто-то тебя послал. Я знаю это. Кто?";
-      if (role === "accomplice") return "Ты помогал. Но ты не был главным. Кто тебя позвал? Кто приказал тебе молчать?";
-      if (role === "witness") return "Ты видел. Но ты не вмешался. Кто тебя остановил? Или это был твой выбор?";
-      return "Кто тебя послал?";
-    },
+    internal: "Ты видел, как он вошёл в дом?",
     options: [
       {
         label: "Никто. Я сам пришёл.",
@@ -575,13 +529,7 @@ const questions = [
 
   // ХОД 22 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты готов взять на себя всю ответственность? За то, что сделал?";
-      if (role === "accomplice") return "Ты готов ответить за то, что позволил этому случиться?";
-      if (role === "witness") return "Ты готов ответить за своё молчание?";
-      return "Ты готов взять ответственность?";
-    },
+    internal: "Что он сказал перед смертью?",
     options: [
       {
         label: "Да. За всё.",
@@ -606,13 +554,7 @@ const questions = [
 
   // ХОД 23 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил. Но я вижу, что ты не просто убийца. Кто ты на самом деле?";
-      if (role === "accomplice") return "Ты помогал. Но ты не просто помощник. Ты часть чего-то большего. Кто ты?";
-      if (role === "witness") return "Ты видел. Но ты не просто свидетель. Ты — часть истории. Кто ты?";
-      return "Скажи мне. Кто ты на самом деле?";
-    },
+    internal: "Ты знаешь, почему он оказался здесь?",
     options: [
       {
         label: "Я тот, кто был там. Я не могу изменить это.",
@@ -637,14 +579,7 @@ const questions = [
 
   // ХОД 24 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "investigator") return "Я задаю тебе последний вопрос. Ты убил? Я хочу услышать это от тебя.";
-      if (role === "avenger") return "Ты убил. Я знаю это. Я чувствую это. Просто скажи это вслух.";
-      if (role === "puppeteer") return "Ты убил. Или тебе кажется, что убил? Скажи мне. Я хочу знать правду.";
-      if (role === "entity") return "Ты убил. Ты чувствуешь это. Это часть тебя. Скажи это.";
-      return "Ты убил?";
-    },
+    internal: "Кто оставил надпись на стене?",
     options: [
       {
         label: "Да. Я убил. Мне нечего добавить.",
@@ -669,13 +604,7 @@ const questions = [
 
   // ХОД 25 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил. Но я вижу, что ты не гордишься этим. Что ты чувствуешь сейчас?";
-      if (role === "accomplice") return "Ты помогал. Ты чувствуешь вину. Или ты чувствуешь облегчение?";
-      if (role === "witness") return "Ты видел. Ты молчал. Ты чувствуешь страх. Или ты чувствуешь пустоту?";
-      return "Что ты чувствуешь сейчас, говоря со мной?";
-    },
+    internal: "Почему ты не позвал на помощь?",
     options: [
       {
         label: "Страх. Но я не хочу его показывать.",
@@ -700,13 +629,7 @@ const questions = [
 
   // ХОД 26 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты признался. Но я чувствую, что ты не всё сказал. Что ты скрываешь?";
-      if (role === "accomplice") return "Ты помогал. Но кто приказал тебе молчать?";
-      if (role === "witness") return "Ты видел. Но ты отвернулся. Почему?";
-      return "Ты чувствуешь, что разговор подходит к концу. Что ты хочешь сказать мне перед этим?";
-    },
+    internal: "Что связывает флаконы с тем, что произошло?",
     options: [
       {
         label: "Я не могу рассказать всё. Это сломает меня.",
@@ -731,14 +654,7 @@ const questions = [
 
   // ХОД 27 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "investigator") return "Я задаю тебе вопросы не просто так. Я вижу тебя. Ты боишься меня?";
-      if (role === "avenger") return "Ты должен бояться меня. Я — твоё наказание. Ты боишься меня?";
-      if (role === "puppeteer") return "Ты думаешь, что я просто допрашиваю. Но я веду тебя. Ты боишься меня?";
-      if (role === "entity") return "Ты чувствуешь это? Холод. Я — то, что придёт за тобой. Ты боишься меня?";
-      return "Скажи мне правду. Ты боишься меня?";
-    },
+    internal: "Откуда ты знаешь, что один флакон опасен?",
     options: [
       {
         label: "Да. Ты знаешь слишком много.",
@@ -763,13 +679,7 @@ const questions = [
 
   // ХОД 28 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил его. Ты чувствовал ненависть? Или ты просто делал свою работу?";
-      if (role === "accomplice") return "Ты помогал. Ты чувствовал что-то к нему? Или он был просто частью плана?";
-      if (role === "witness") return "Ты видел его. Ты мог бы помочь. Ты чувствовал что-то к нему?";
-      return "Что ты чувствуешь к человеку, который лежал на полу?";
-    },
+    internal: "Кто мог ждать Дреббера в пустом доме?",
     options: [
       {
         label: "Жалость. Он не заслужил этого.",
@@ -794,13 +704,7 @@ const questions = [
 
   // ХОД 29 — зависит от роли игрока
   {
-    internal: () => {
-      const role = getDominantRole(state.player);
-      if (role === "criminal") return "Ты убил. Но что, если я скажу тебе, что ты не виноват? Что ты был просто орудием?";
-      if (role === "accomplice") return "Ты помогал. Но что, если я скажу тебе, что ты не мог поступить иначе?";
-      if (role === "witness") return "Ты видел. Но что, если я скажу тебе, что ты не мог ничего изменить?";
-      return "Если бы я сказал тебе, что всё было не так, как ты думаешь?";
-    },
+    internal: "Почему ты не назвал это имя раньше?",
     options: [
       {
         label: "Я бы поверил. Я хочу, чтобы это было неправдой.",
@@ -825,14 +729,7 @@ const questions = [
 
   // ХОД 30 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "investigator") return "Я вынес приговор. Он уже написан. Ты готов услышать его?";
-      if (role === "avenger") return "Я пришёл за тобой. Твой приговор — моя рука. Ты готов услышать его?";
-      if (role === "puppeteer") return "Ты думал, что ты игрок. Но ты пешка. Твой приговор уже решён. Ты готов услышать его?";
-      if (role === "entity") return "Ты чувствуешь это? Холод. Он приближается. Это твой приговор. Ты готов?";
-      return "Ты готов услышать мой приговор?";
-    },
+    internal: "Ты хочешь, чтобы я поверил твоим показаниям?",
     options: [
       {
         label: "Да. Я готов.",
@@ -857,13 +754,7 @@ const questions = [
 
   // ХОД 31 — зависит от роли допрашивающего
   {
-    internal: () => {
-      const role = getDominantRole(state.interrogator);
-      if (role === "avenger") return "Я пришёл за тобой. Ты знал, что это случится. Ты готов?";
-      if (role === "puppeteer") return "Ты думал, что ты главный. Но ты всегда был моей пешкой. Ты готов?";
-      if (role === "entity") return "Ты чувствуешь это? Холод. Он приближается. Ты готов?";
-      return "Это конец. Ты готов?";
-    },
+    internal: "Что в твоём рассказе я ещё не проверил?",
     options: [
       {
         label: "Я готов. Закончи это.",
@@ -888,24 +779,7 @@ const questions = [
 
   // ХОД 32 — перекрёстный (зависит от обеих ролей)
   {
-    internal: () => {
-      const playerRole = getDominantRole(state.player);
-      const interrogatorRole = getDominantRole(state.interrogator);
-      
-      if (playerRole === "criminal" && interrogatorRole === "avenger") {
-        return "Ты убил. Я пришёл за тобой. Ты знал, что это случится. Что ты чувствуешь сейчас?";
-      }
-      if (playerRole === "witness" && interrogatorRole === "puppeteer") {
-        return "Ты думал, что ты просто свидетель. Но ты был частью игры. Ты это понимаешь?";
-      }
-      if (playerRole === "accomplice" && interrogatorRole === "entity") {
-        return "Ты помогал. Но ты даже не знал, кому помогаешь. Теперь ты знаешь. Что ты чувствуешь?";
-      }
-      if (playerRole === "falseLead" && interrogatorRole === "investigator") {
-        return "Ты не тот, кого я ищу. Но ты здесь. Ты что-то знаешь. Что ты знаешь?";
-      }
-      return "Ты знаешь, что я сделаю с тобой после того, как ты ответишь?";
-    },
+    internal: "Какую деталь ты скрываешь от меня?",
     options: [
       {
         label: "Ты отпустишь меня. Я знаю, что ты не монстр.",
@@ -930,24 +804,7 @@ const questions = [
 
   // ХОД 33 — перекрёстный
   {
-    internal: () => {
-      const playerRole = getDominantRole(state.player);
-      const interrogatorRole = getDominantRole(state.interrogator);
-      
-      if (playerRole === "criminal" && interrogatorRole === "entity") {
-        return "Ты убил. Но ты был орудием. Ты видишь это? Ты видишь себя?";
-      }
-      if (playerRole === "witness" && interrogatorRole === "avenger") {
-        return "Ты видел. Ты не помог. Ты позволил ему умереть. Ты видишь себя?";
-      }
-      if (playerRole === "accomplice" && interrogatorRole === "investigator") {
-        return "Ты помогал. Ты часть преступления. Ты видишь себя?";
-      }
-      if (playerRole === "falseLead" && interrogatorRole === "puppeteer") {
-        return "Ты думал, что ты случайность. Но ты часть плана. Ты видишь себя?";
-      }
-      return "Посмотри на меня. Что ты видишь?";
-    },
+    internal: "Если я назову имя, ты узнаешь его?",
     options: [
       {
         label: "Я вижу тебя. Я вижу твои глаза.",
