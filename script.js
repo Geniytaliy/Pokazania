@@ -6,6 +6,8 @@
 const internalEl = document.getElementById("internal");
 const spokenEl = document.getElementById("spoken");
 const innerEl = document.getElementById("inner-response");
+const innerTextEl = document.getElementById("inner-response-text");
+const quickSave = document.getElementById("btn-quick-save");
 const choicesEl = document.getElementById("choices");
 const silhouette = document.getElementById("silhouette");
 const head = document.getElementById("head");
@@ -84,7 +86,8 @@ function hideAllTexts() {
   [internalEl, spokenEl, innerEl].forEach(el => {
     el.classList.remove("visible");
     el.classList.add("hidden");
-    el.textContent = "";
+    if (el === innerEl) innerTextEl.textContent = "";
+    else el.textContent = "";
   });
 }
 
@@ -196,6 +199,7 @@ function setJournalOpen(open) {
   journalBackdrop.classList.toggle("hidden", !journalOpen);
   journalToggle.setAttribute("aria-expanded", String(journalOpen));
   journalToggle.setAttribute("aria-label", journalOpen ? "Закрыть журнал" : "Открыть журнал");
+  if (journalOpen && activeDrag) cancelChoiceDrag({ pointerId: activeDrag.pointerId });
   if (journalOpen !== wasOpen) addJournalEntry("event", journalOpen ? "Журнал открыт." : "Журнал закрыт.");
   if (journalOpen) {
     renderJournal();
@@ -233,25 +237,17 @@ function updateSilhouette() {
 }
 
 function getDominantRole(roleObject) {
-  let maxRole = null;
-  let maxPoints = -1;
-  for (const [role, points] of Object.entries(roleObject)) {
-    if (points > maxPoints) {
-      maxPoints = points;
-      maxRole = role;
-    }
-  }
-  return maxRole || "witness";
+  const values = Object.entries(roleObject);
+  const max = Math.max(...values.map(([, points]) => points));
+  const leaders = values.filter(([, points]) => points === max);
+  return max > 0 && leaders.length === 1 ? leaders[0][0] : null;
 }
-
 function getEnding() {
   const playerRole = getDominantRole(state.player);
   const interrogatorRole = getDominantRole(state.interrogator);
-  const finalInterrogator = interrogatorRole || "investigator";
-  
-  return endings[playerRole]?.[finalInterrogator] || "Разговор окончен. История — ещё нет.";
+  if (!playerRole || !interrogatorRole) return "Разговор окончен. Но показания не сложились в единственную версию. За дверью по-прежнему темно. Кто был здесь — и кто задавал вопросы? Ответ остаётся открытым.";
+  return endings[playerRole]?.[interrogatorRole] || "Разговор окончен. История — ещё нет.";
 }
-
 function renderChoices(options) {
   choicesEl.innerHTML = "";
   options.forEach((opt, index) => {
@@ -260,18 +256,20 @@ function renderChoices(options) {
     btn.textContent = opt.label;
     btn.type = "button";
     btn.dataset.choiceIndex = String(index);
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      selectChoice(opt, btn);
+    btn.addEventListener("click", event => {
+      event.stopPropagation();
+      if (event.detail !== 0 || journalOpen) return;
+      if (selectedButton === btn && phase === "selected") confirmChoice();
+      else selectChoice(opt, btn);
     });
-    btn.addEventListener("pointerdown", (e) => beginChoiceDrag(e, btn));
+    btn.addEventListener("pointerdown", event => beginChoiceDrag(event, btn, opt));
     btn.addEventListener("pointermove", moveChoiceDrag);
     btn.addEventListener("pointerup", endChoiceDrag);
     btn.addEventListener("pointercancel", cancelChoiceDrag);
+    btn.addEventListener("lostpointercapture", cancelChoiceDrag);
     choicesEl.appendChild(btn);
   });
 }
-
 function startQuestion() {
   // Скрываем меню при старте игры
 if (mainMenu) mainMenu.classList.add('hidden');
@@ -289,6 +287,7 @@ if (mainMenu) mainMenu.classList.add('hidden');
   hideMemory();
   gestureHint.classList.add("hidden");
   journalToggle.classList.remove("hidden");
+  quickSave.classList.remove("hidden");
   choicesEl.classList.add("hidden");
   updateSilhouette();
 
@@ -315,7 +314,7 @@ function selectChoice(option, button) {
   selectedOption = option;
   selectedButton = button;
   selectedButton.classList.add("selected");
-  innerEl.textContent = option.inner || "";
+  innerTextEl.textContent = option.inner || "";
   show(innerEl);
   addJournalEntry("choice", `Выбран вариант: ${option.label}`);
   addJournalEntry("thought", `Мысль героя: ${option.inner || ""}`);
@@ -323,60 +322,57 @@ function selectChoice(option, button) {
   phase = "selected";
 }
 
-function beginChoiceDrag(event, button) {
-  if (journalOpen) return;
-  if (phase !== "selected" || button !== selectedButton || event.button > 0) return;
+function beginChoiceDrag(event, button, option) {
+  if (journalOpen || activeDrag || event.button > 0 || event.isPrimary === false) return;
+  if (phase !== "question" && phase !== "selected") return;
   event.preventDefault();
-  activeDrag = {
-    pointerId: event.pointerId,
-    button,
-    startX: event.clientX,
-    startY: event.clientY,
-    moved: false
-  };
+  selectChoice(option, button);
+  activeDrag = { pointerId: event.pointerId, button, startX: event.clientX, startY: event.clientY, moved: false };
   button.setPointerCapture(event.pointerId);
   button.classList.add("dragging");
 }
-
 function moveChoiceDrag(event) {
-  if (journalOpen) return;
-  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
-  const dx = event.clientX - activeDrag.startX;
-  const dy = event.clientY - activeDrag.startY;
-  if (Math.abs(dx) + Math.abs(dy) > 10) activeDrag.moved = true;
-  if (activeDrag.moved) {
-    activeDrag.button.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-  }
+  if (journalOpen || !activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  const dx = event.clientX - activeDrag.startX, dy = event.clientY - activeDrag.startY;
+  if (Math.hypot(dx, dy) > 10) activeDrag.moved = true;
+  if (activeDrag.moved) activeDrag.button.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
 }
-
 function isOverInterrogator(x, y) {
   const target = head.getBoundingClientRect();
-  const horizontalPadding = Math.max(28, target.width * 0.5);
-  const verticalPadding = Math.max(24, target.height * 0.3);
-  return x >= target.left - horizontalPadding && x <= target.right + horizontalPadding &&
-    y >= target.top - verticalPadding && y <= target.bottom + verticalPadding;
+  const px = Math.max(28, target.width * .5), py = Math.max(24, target.height * .3);
+  return x >= target.left-px && x <= target.right+px && y >= target.top-py && y <= target.bottom+py;
 }
-
-function endChoiceDrag(event) {
-  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
-  const drag = activeDrag;
+function clearChoiceDrag(drag) {
   activeDrag = null;
   drag.button.classList.remove("dragging");
   drag.button.style.transform = "";
-  if (drag.button.hasPointerCapture(event.pointerId)) drag.button.releasePointerCapture(event.pointerId);
-
-  if (drag.moved && isOverInterrogator(event.clientX, event.clientY)) {
-    confirmChoice();
-  }
+  if (drag.button.hasPointerCapture(drag.pointerId)) drag.button.releasePointerCapture(drag.pointerId);
 }
-
+function endChoiceDrag(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  const drag = activeDrag, dx = event.clientX-drag.startX, dy = event.clientY-drag.startY;
+  const accepted = drag.moved && (isOverInterrogator(event.clientX,event.clientY) || (dy <= -55 && Math.abs(dy) > Math.abs(dx)*1.2));
+  clearChoiceDrag(drag);
+  if (accepted) confirmChoice();
+  else cancelSelectedChoice(drag.button, "Ответ отпущен без подтверждения.");
+}
+function cancelSelectedChoice(button, message) {
+  if (selectedButton !== button) return;
+  button.classList.remove("selected");
+  selectedButton = null;
+  selectedOption = null;
+  phase = "question";
+  innerEl.classList.remove("visible");
+  innerEl.classList.add("hidden");
+  gestureHint.classList.add("hidden");
+  addJournalEntry("event", message);
+}
 function cancelChoiceDrag(event) {
   if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
-  activeDrag.button.classList.remove("dragging");
-  activeDrag.button.style.transform = "";
-  activeDrag = null;
+  const drag = activeDrag;
+  clearChoiceDrag(drag);
+  cancelSelectedChoice(drag.button, "Жест выбора отменён.");
 }
-
 function applyEffects(option) {
   const effects = option.effects || {};
   
@@ -504,7 +500,7 @@ function showEnding(record = true) {
 if (endMenu) {
   endMenu.classList.remove('hidden');
   const playerRole = getDominantRole(state.player);
-  endIcon.className = 'end-icon ' + playerRole;
+  endIcon.className = 'end-icon' + (playerRole ? ' ' + playerRole : '');
   endTitle.textContent = 'ИСТОРИЯ ЗАВЕРШЕНА';
   endText.textContent = endingText;
 }
@@ -584,10 +580,12 @@ document.body.addEventListener("click", () => {
 // Вопрос запускается только после нажатия «Начать» или успешной загрузки.
 // ===== СОХРАНЕНИЕ =====
 function saveGame() {
+  if (!sessionClockTimer && !isEndingShown) return false;
+  const resumeIndex = phase === "presenting" ? Math.min(currentIndex + 1, questions.length) : currentIndex;
   addJournalEntry("event", "Игра сохранена.");
   const saveData = {
     state: state,
-    currentIndex: currentIndex,
+    currentIndex: resumeIndex,
     phase: phase,
     isEndingShown: isEndingShown,
     journalEntries: journalEntries,
@@ -596,8 +594,11 @@ function saveGame() {
   try {
     localStorage.setItem('pokazaniya_save', JSON.stringify(saveData));
     showNotification('Сохранено');
+    return true;
   } catch (e) {
+    addJournalEntry("event", "Ошибка сохранения.");
     showNotification('Ошибка сохранения');
+    return false;
   }
 }
 
@@ -626,6 +627,10 @@ function loadGame() {
     }
     renderJournal();
     setJournalOpen(false);
+    flowToken += 1;
+    if (activeDrag) clearChoiceDrag(activeDrag);
+    selectedOption = null;
+    selectedButton = null;
     currentIndex = Math.max(0, Math.min(Number(data.currentIndex) || 0, questions.length));
 
     const savedEndingShown = Boolean(data.isEndingShown);
@@ -696,8 +701,10 @@ if (btnSave) {
 }
 
 journalToggle.addEventListener("click", () => setJournalOpen(!journalOpen));
+journalBackdrop.addEventListener("click", () => setJournalOpen(false));
+quickSave.addEventListener("click", saveGame);
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && journalOpen) setJournalOpen(false);
+  if (event.key === "Escape" && journalOpen) { setJournalOpen(false); journalToggle.focus(); }
 });
 
 document.addEventListener("visibilitychange", () => {
