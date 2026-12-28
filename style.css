@@ -543,3 +543,10 @@ body {
   100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
 }
 
+
+.save-toggle { top: 72px; }
+.save-toggle.hidden { display: none; }
+.choice { touch-action: none; }
+.thought-icon { color: #d7bf79; margin-right: .55em; }
+#inner-response { color: #d7bf79; }
+@media (max-width: 768px) { .save-toggle { top: 60px; right: 10px; } }
