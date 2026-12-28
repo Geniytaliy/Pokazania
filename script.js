@@ -214,8 +214,10 @@ function updateSilhouette() {
   const pressure = state.lie + state.silence * 0.8 + state.truth * 0.45 + currentIndex * 0.4;
   
   const role = getDominantRole(state.interrogator);
-  silhouette.classList.add(`interrogator-${role}`);
-  head.classList.add(`interrogator-${role}`);
+  if (role) {
+    silhouette.classList.add(`interrogator-${role}`);
+    head.classList.add(`interrogator-${role}`);
+  }
   
   const colors = {
     investigator: 'rgba(100, 150, 255, 0.15)',
